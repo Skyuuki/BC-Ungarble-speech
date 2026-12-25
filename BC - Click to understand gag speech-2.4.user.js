@@ -59,6 +59,12 @@
 
   const traites = new WeakSet();
 
+  // Ignore les parenthèses et les espaces : seuls les vrais changements comptent
+  function different(a, b) {
+    const simple = t => String(t).replace(/[()（）\s]/g, "");
+    return simple(a) !== simple(b);
+  }
+
   // Réessaie pendant 2 secondes, le temps que le jeu affiche le message
   function chercher(garble, original, essai) {
     const zone = document.getElementById("TextAreaChatLog");
@@ -78,11 +84,11 @@
 
   // Côté envoi : joint le texte tapé quand le jeu le modifie
   function partagerOriginal() {
-    const mod = bcModSdk.registerMod({ name: "BaillonToggle", fullName: "Baillon Toggle", version: "2.4" });
+    const mod = bcModSdk.registerMod({ name: "BaillonToggle", fullName: "Baillon Toggle", version: "2.5" });
     mod.hookFunction("ChatRoomGenerateChatRoomChatMessage", 1000, (args, next) => {
       const [type, msg] = args;
       const resultat = next(args);
-      if ((type === "Chat" || type === "Whisper") && resultat && resultat.Content !== msg) {
+      if ((type === "Chat" || type === "Whisper") && resultat && different(resultat.Content, msg)) {
         const entree = resultat.Dictionary.find(d => d && "Effects" in d);
         // Nom privé : sans le script, le jeu ignore ce champ
         if (entree) delete entree.Original;
@@ -115,7 +121,7 @@
         const prive = (data.Dictionary || []).find?.(d => d && typeof d.BaillonOriginal === "string");
         const original = (prive && prive.BaillonOriginal) || (metadata && metadata.OriginalMsg) || (entree && entree.Original);
         console.log("[baillon-toggle] reçu", { affiche: msg, original: original || "AUCUN", dictionnaire: data.Dictionary });
-        if (original && original !== msg) {
+        if (original && different(original, msg)) {
           // Empêche le jeu d'afficher l'original sous le message
           if (metadata) delete metadata.OriginalMsg;
           if (entree) delete entree.Original;
