@@ -61,12 +61,15 @@
 
   const baillonne = perso => !!perso && SpeechTransformGagGarbleIntensity(perso) > 0;
 
-  // Ignore parenthèses, espaces, ponctuation et bégaiement ("b-bonjour")
-  function different(a, b) {
-    const simple = t => String(t).toLowerCase()
+  // Faux si les mots tapés sont tous intacts : bégaiement, bruits ajoutés (MPA), ponctuation
+  function different(affiche, tape) {
+    const mots = t => String(t).toLowerCase()
       .replace(/(\p{L})-(?=\1)/gu, "")
-      .replace(/[\p{P}\s~（）]/gu, "");
-    return simple(a) !== simple(b);
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter(Boolean);
+    const vus = mots(affiche);
+    let i = 0;
+    return !mots(tape).every(mot => (i = vus.indexOf(mot, i) + 1) > 0);
   }
 
   // Réessaie pendant 2 secondes, le temps que le jeu affiche le message
@@ -115,7 +118,7 @@
 
   // Côté envoi : joint le texte tapé quand le jeu le modifie
   function partagerOriginal() {
-    const mod = bcModSdk.registerMod({ name: "BaillonToggle", fullName: "Baillon Toggle", version: "3.0" });
+    const mod = bcModSdk.registerMod({ name: "BaillonToggle", fullName: "Baillon Toggle", version: "3.1" });
     partagerBCX(mod);
     mod.hookFunction("ChatRoomGenerateChatRoomChatMessage", 1000, (args, next) => {
       const [type, msg] = args;
@@ -157,7 +160,7 @@
         const bcx = originalBCX(data.Dictionary);
         const original = (prive && prive.BaillonOriginal) || bcx || (metadata && metadata.OriginalMsg) || (entree && entree.Original);
         console.log("[baillon-toggle] reçu", { affiche: msg, original: original || "AUCUN", dictionnaire: data.Dictionary });
-        if (original && (prive || bcx || baillonne(sender)) && different(original, msg)) {
+        if (original && (prive || bcx || baillonne(sender)) && different(msg, original)) {
           // Empêche le jeu d'afficher l'original sous le message
           if (metadata) delete metadata.OriginalMsg;
           if (entree) delete entree.Original;
